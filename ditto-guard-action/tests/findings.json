@@ -1,0 +1,50 @@
+[
+  {
+    "newFunction": { "name": "formatCurrency", "file": "src/billing/format.ts", "startLine": 12, "endLine": 18 },
+    "match": { "name": "toMoneyString", "file": "src/shared/money.ts", "startLine": 40, "endLine": 45 },
+    "verdict": "duplicate",
+    "similarity": 0.93,
+    "confidence": 0.91,
+    "usedBy": ["src/billing", "src/checkout"],
+    "divergence": {
+      "executed": true,
+      "rows": [
+        { "input": "[1000, \"USD\"]", "results": [ { "functionId": "pr", "output": "\"$10.00\"" }, { "functionId": "baseline", "output": "\"$10.00\"" } ], "diverged": false },
+        { "input": "[1000, \"EUR\"]", "results": [ { "functionId": "pr", "output": "\"10.00\"" }, { "functionId": "baseline", "output": "\"€10.00\"" } ], "diverged": true },
+        { "input": "[0, \"GBP\"]", "results": [ { "functionId": "pr", "output": "\"0.00\"" }, { "functionId": "baseline", "output": "\"£0.00\"" } ], "diverged": true }
+      ]
+    },
+    "proof": "executed"
+  },
+  {
+    "newFunction": { "name": "shortenText", "file": "src/utils/string.ts", "startLine": 42, "endLine": 50 },
+    "match": { "name": "truncateText", "file": "src/shared/formatting.ts", "startLine": 118, "endLine": 124 },
+    "verdict": "duplicate",
+    "similarity": 0.97,
+    "confidence": 0.95,
+    "usedBy": ["src/components", "src/reports", "src/mail"],
+    "divergence": {
+      "executed": true,
+      "rows": [
+        { "input": "[\"hello world\", 5]", "results": [ { "functionId": "pr", "output": "\"hello\"" }, { "functionId": "baseline", "output": "\"hello\"" } ], "diverged": false },
+        { "input": "[\"abcdefghij\", 4]", "results": [ { "functionId": "pr", "output": "\"abcd\"" }, { "functionId": "baseline", "output": "\"abcd\"" } ], "diverged": false },
+        { "input": "[\"\", 3]", "results": [ { "functionId": "pr", "output": "\"\"" }, { "functionId": "baseline", "output": "\"\"" } ], "diverged": false },
+        { "input": "[\"test\", 10]", "results": [ { "functionId": "pr", "output": "\"test\"" }, { "functionId": "baseline", "output": "\"test\"" } ], "diverged": false },
+        { "input": "[\"open source\", 6]", "results": [ { "functionId": "pr", "output": "\"open s\"" }, { "functionId": "baseline", "output": "\"open s\"" } ], "diverged": false },
+        { "input": "[\"a\", 1]", "results": [ { "functionId": "pr", "output": "\"a\"" }, { "functionId": "baseline", "output": "\"a\"" } ], "diverged": false }
+      ]
+    },
+    "proof": "executed",
+    "suppressionKey": "a1b2:c3d4"
+  },
+  {
+    "newFunction": { "name": "loadUserProfile", "file": "src/profile/load.ts", "startLine": 8, "endLine": 20 },
+    "match": { "name": "fetchUserProfile", "file": "src/users/api.ts", "startLine": 15, "endLine": 27 },
+    "verdict": "near-duplicate",
+    "similarity": 0.84,
+    "confidence": 0.78,
+    "usedBy": [],
+    "divergence": null,
+    "proof": "suspected"
+  }
+]

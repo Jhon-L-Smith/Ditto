@@ -38,21 +38,42 @@ it to the API, waits for the result, and posts a comment when it finds reinvente
 |---|---|---|
 | `api-url` | the hosted Ditto API | Base URL of the Ditto API instance to use. Point this at your own deployment if you self-host. |
 | `github-token` | `${{ github.token }}` | Token used to post the PR comment. Needs `pull-requests: write`. |
-| `fail-on` | `none` | `none` (advisory) · `duplicate` (fail if any reinvented function is found) · `proven-divergence` (fail only when execution proves a disagreement). |
+| `fail-on` | `none` | `none` (advisory) · `duplicate` (fail if any unsuppressed reinvented function is found) · `proven-divergence` (fail only when execution proves a real disagreement, never for pairs that ran and agreed). |
 | `timeout-seconds` | `300` | Max wait. The **first** PR on a repo Ditto has never seen indexes the whole repo once, which can be slow; later PRs are fast. |
 | `comment` | `true` | Post/update a sticky PR comment when reinvented functions are found (updated in-place on re-pushes, flips to ✅ when resolved). The job summary is always written. |
 
 ## What a finding looks like
 
 > ## 🔁 Ditto Guard
-> Found **1** function(s) that reinvent existing behaviour (**1** proven by execution):
-> - 🔴 **PROVEN divergence** — `shortenText` (`src/utils/string.ts:42`) reinvents `truncateText` (`src/shared/formatting.ts:118`) — already used by 3 module(s)
+> Found **3** function(s) that reinvent existing behaviour (**1** proven divergence(s) by execution):
 >
-> _Proven = both functions ran in a sandbox and disagreed._
+> - 🔴 **PROVEN divergence** — `formatCurrency` (`src/billing/format.ts:12`) reinvents `toMoneyString` (`src/shared/money.ts:40`) — already used by 2 module(s)
+> - 🔴 **PROVEN duplicate** (identical output on 6/6 inputs) — `shortenText` (`src/utils/string.ts:42`) reinvents `truncateText` (`src/shared/formatting.ts:118`) — already used by 3 module(s)
+> - 🟡 suspected — `loadUserProfile` (`src/profile/load.ts:8`) reinvents `fetchUserProfile` (`src/users/api.ts:15`)
+>
+> _Analysed 3 changed function(s). PROVEN divergence = ran in a sandbox and outputs differed. PROVEN duplicate = ran in a sandbox and outputs matched on every input._
 
-🔴 **proven** means Ditto executed both functions and they returned different results.
-🟡 **suspected** means the functions look equivalent but at least one is impure, so it was
-not executed — Ditto never claims proof it doesn't have.
+Ditto distinguishes three outcomes and never blurs the line between them:
+
+- 🔴 **`PROVEN divergence`** means both functions were executed in a sandbox and returned
+  different results on at least one probe input. Only this outcome makes
+  `fail-on: proven-divergence` fail the build.
+- 🔴 **`PROVEN duplicate`** means both functions were executed and returned identical
+  results on every probe input (`identical output on N/N inputs`). It is proven duplication,
+  **not** a divergence, so it never triggers `fail-on: proven-divergence`.
+- 🟡 **`suspected`** means the functions look equivalent but at least one is impure (or the
+  sandbox could not run them), so no proof was obtained — Ditto never claims proof it doesn't have.
+
+### How `.dittoignore` suppression interacts with labels and `fail-on`
+
+Per Ditto's suppression contract, suppressing a match via `.dittoignore` mutes the
+"reinvented logic" claim, **never a proven divergence**:
+
+- `fail-on: duplicate` ignores suppressed findings when deciding whether to fail.
+- A **suppressed** finding that actually diverged still displays its
+  `⚪ suppressed, 🔴 proven divergence:` marker and still fails `fail-on: proven-divergence`.
+- A **suppressed** finding that ran and agreed displays `⚪ suppressed, 🔴 proven duplicate:`
+  (not a divergence) and does not fail `fail-on: proven-divergence`.
 
 ## How it works
 
@@ -66,6 +87,26 @@ produce an executed divergence table. See the main project's `DESIGN.md`.
 - Runs on `pull_request` events.
 - The runner needs `curl`, `jq`, and `gh` — all present on GitHub-hosted runners.
 - For comments, grant `pull-requests: write`.
+
+## Testing the report and gate logic locally
+
+`tests/` holds plain JSON `PrFinding` arrays and the expected rendered report for the
+mixed case (`findings.json` + `expected-output.md`, plus a suppression-focused fixture
+`suppressed-findings.json`).
+
+Run the offline regression suite — it executes the real `scripts/guard.sh` with a mock
+`curl` on `PATH`, so it needs only `bash` and `jq` (no network, token, or API key):
+
+```bash
+bash ditto-guard-action/tests/run.sh
+```
+
+To exercise the `jq` expressions directly against the fixture:
+
+```bash
+jq '[.[] | select(.proof=="executed" and ((.divergence.rows // []) | any(.diverged)))] | length' \
+  ditto-guard-action/tests/findings.json
+```
 
 ## Publishing to the GitHub Marketplace
 

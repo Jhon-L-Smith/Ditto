@@ -1,0 +1,47 @@
+[
+  {
+    "newFunction": { "name": "normalizeSkuSuppressed", "file": "src/shop/sku.ts", "startLine": 5, "endLine": 11 },
+    "match": { "name": "cleanSku", "file": "src/shared/sku.ts", "startLine": 20, "endLine": 26 },
+    "verdict": "duplicate",
+    "similarity": 0.95,
+    "confidence": 0.9,
+    "usedBy": ["src/shop"],
+    "divergence": {
+      "executed": true,
+      "rows": [
+        { "input": "[\"ab-1\"]", "results": [ { "functionId": "pr", "output": "\"AB1\"" }, { "functionId": "baseline", "output": "\"AB-1\"" } ], "diverged": true }
+      ]
+    },
+    "proof": "executed",
+    "suppressed": true,
+    "suppressionReason": "Legacy adapter kept intentionally"
+  },
+  {
+    "newFunction": { "name": "capitalizeSuppressed", "file": "src/ui/text.ts", "startLine": 3, "endLine": 7 },
+    "match": { "name": "titleCase", "file": "src/shared/text.ts", "startLine": 30, "endLine": 34 },
+    "verdict": "duplicate",
+    "similarity": 0.96,
+    "confidence": 0.92,
+    "usedBy": [],
+    "divergence": {
+      "executed": true,
+      "rows": [
+        { "input": "[\"hello\"]", "results": [ { "functionId": "pr", "output": "\"Hello\"" }, { "functionId": "baseline", "output": "\"Hello\"" } ], "diverged": false }
+      ]
+    },
+    "proof": "executed",
+    "suppressed": true
+  },
+  {
+    "newFunction": { "name": "notifyUserSuppressed", "file": "src/notifications/send.ts", "startLine": 14, "endLine": 22 },
+    "match": { "name": "sendNotice", "file": "src/shared/notify.ts", "startLine": 40, "endLine": 48 },
+    "verdict": "near-duplicate",
+    "similarity": 0.8,
+    "confidence": 0.7,
+    "usedBy": [],
+    "divergence": null,
+    "proof": "suspected",
+    "suppressed": true,
+    "suppressionReason": "Different transport"
+  }
+]

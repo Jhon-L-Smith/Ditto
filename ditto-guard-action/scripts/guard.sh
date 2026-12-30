@@ -112,7 +112,9 @@ changed="$(jq -r '.data.changedFunctions // 0' <<<"$analysis")"
 dupe_count="$(jq '[.[] | select((.verdict=="duplicate" or .verdict=="near-duplicate") and .suppressed != true)] | length' <<<"$findings")"
 total_dupe_count="$(jq '[.[] | select(.verdict=="duplicate" or .verdict=="near-duplicate")] | length' <<<"$findings")"
 # Deliberate: proven_count includes suppressed findings because suppression mutes duplicate claims, never proven divergences.
-proven_count="$(jq '[.[] | select(.proof=="executed")] | length' <<<"$findings")"
+# Only executed pairs that actually disagreed count (matches findingDiverged in frontend/lib/pr-finding.ts);
+# `.divergence.rows // []` guards suspected findings whose `.divergence` is null.
+proven_count="$(jq '[.[] | select(.proof=="executed" and ((.divergence.rows // []) | any(.diverged)))] | length' <<<"$findings")"
 
 # --- build the report ---
 report="$(mktemp)"
@@ -124,7 +126,7 @@ report="$(mktemp)"
     echo "✅ No reinvented logic found in this PR's changed functions."
   else
     if [[ "$dupe_count" -gt 0 ]]; then
-      echo "Found **${dupe_count}** function(s) that reinvent existing behaviour (**${proven_count}** proven by execution):"
+      echo "Found **${dupe_count}** function(s) that reinvent existing behaviour (**${proven_count}** proven divergence(s) by execution):"
     else
       echo "Found **${total_dupe_count}** intentional duplicate(s) (all suppressed via \`.dittoignore\`):"
     fi
@@ -133,13 +135,25 @@ report="$(mktemp)"
       .[] | select(.verdict=="duplicate" or .verdict=="near-duplicate") |
       (if .suppressed == true then
         "- " +
-        (if .proof=="executed" then "⚪ suppressed, 🔴 proven divergence: " else "⚪ suppressed: " end) +
+        (if (.proof=="executed" and ((.divergence.rows // []) | any(.diverged))) then
+          "⚪ suppressed, 🔴 proven divergence: "
+        elif .proof=="executed" then
+          "⚪ suppressed, 🔴 proven duplicate: "
+        else
+          "⚪ suppressed: "
+        end) +
         "`" + .newFunction.name + "` (`" + .newFunction.file + ":" + (.newFunction.startLine|tostring) + "`) " +
         "intentional duplicate of `" + (.match.name // "?") + "` (`" + (.match.file // "?") + ":" + ((.match.startLine // 0)|tostring) + "`)" +
         (if .suppressionReason then " — *" + .suppressionReason + "*" else "" end)
       else
         "- " +
-        (if .proof=="executed" then "🔴 **PROVEN divergence** — " else "🟡 suspected — " end) +
+        (if (.proof=="executed" and ((.divergence.rows // []) | any(.diverged))) then
+          "🔴 **PROVEN divergence** — "
+        elif .proof=="executed" then
+          "🔴 **PROVEN duplicate** (identical output on " + ((.divergence.rows // []) | length | tostring) + "/" + ((.divergence.rows // []) | length | tostring) + " inputs) — "
+        else
+          "🟡 suspected — "
+        end) +
         "`" + .newFunction.name + "` (`" + .newFunction.file + ":" + (.newFunction.startLine|tostring) + "`) " +
         "reinvents `" + (.match.name // "?") + "` (`" + (.match.file // "?") + ":" + ((.match.startLine // 0)|tostring) + "`)" +
         (if (.usedBy|length) > 0 then " — already used by " + ((.usedBy|length)|tostring) + " module(s)" else "" end) +
@@ -150,7 +164,7 @@ report="$(mktemp)"
     ' <<<"$findings"
   fi
   echo ""
-  echo "_Analysed ${changed} changed function(s). Proven = both functions ran in a sandbox and disagreed._"
+  echo "_Analysed ${changed} changed function(s). PROVEN divergence = ran in a sandbox and outputs differed. PROVEN duplicate = ran in a sandbox and outputs matched on every input._"
 } > "$report"
 
 # --- surface it: job summary always, PR comment maintained sticky in place ---
